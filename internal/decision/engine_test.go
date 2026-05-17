@@ -595,6 +595,11 @@ func TestMapVerbToPermission(t *testing.T) {
 		{"create", "rolebindings", "rbac.authorization.k8s.io", PermManage},
 		{"delete", "roles", "rbac.authorization.k8s.io", PermManage},
 		{"update", "networkpolicies", "networking.k8s.io", PermManage},
+		{"get", "resourcequotas", "", PermManage},
+		{"create", "limitranges", "", PermManage},
+		// CRD with same name as built-in should NOT trigger manage
+		{"create", "roles", "custom.example.com", PermWrite},
+		{"create", "networkpolicies", "custom.example.com", PermWrite},
 	}
 
 	for _, tc := range tests {

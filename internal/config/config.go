@@ -94,12 +94,47 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("parsing config JSON: %w", err)
 	}
 
-	c.TLS = raw.TLS
-	c.Tenancy = raw.Tenancy
-	c.Metrics = raw.Metrics
-	c.Logging = raw.Logging
+	// Merge TLS field-by-field to preserve defaults for omitted fields
+	if raw.TLS.CertFile != "" {
+		c.TLS.CertFile = raw.TLS.CertFile
+	}
+	if raw.TLS.KeyFile != "" {
+		c.TLS.KeyFile = raw.TLS.KeyFile
+	}
+	if raw.TLS.CAFile != "" {
+		c.TLS.CAFile = raw.TLS.CAFile
+	}
+	// Enabled is a bool — always take the parsed value since false is intentional
+	c.TLS.Enabled = raw.TLS.Enabled
 
-	c.Server.ListenAddr = raw.Server.ListenAddr
+	// Merge Tenancy field-by-field to preserve SystemUserPrefixes default
+	if raw.Tenancy.NamespacePrefix != "" {
+		c.Tenancy.NamespacePrefix = raw.Tenancy.NamespacePrefix
+	}
+	if raw.Tenancy.PlatformAdminGroup != "" {
+		c.Tenancy.PlatformAdminGroup = raw.Tenancy.PlatformAdminGroup
+	}
+	if raw.Tenancy.SystemUserPrefixes != nil {
+		c.Tenancy.SystemUserPrefixes = raw.Tenancy.SystemUserPrefixes
+	}
+
+	// Merge Metrics field-by-field
+	c.Metrics.Enabled = raw.Metrics.Enabled
+	if raw.Metrics.ListenAddr != "" {
+		c.Metrics.ListenAddr = raw.Metrics.ListenAddr
+	}
+
+	// Merge Logging field-by-field
+	if raw.Logging.Level != "" {
+		c.Logging.Level = raw.Logging.Level
+	}
+	if raw.Logging.Format != "" {
+		c.Logging.Format = raw.Logging.Format
+	}
+
+	if raw.Server.ListenAddr != "" {
+		c.Server.ListenAddr = raw.Server.ListenAddr
+	}
 	if raw.Server.Timeout != "" {
 		d, err := time.ParseDuration(raw.Server.Timeout)
 		if err != nil {
@@ -108,7 +143,9 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 		c.Server.Timeout = d
 	}
 
-	c.Keto.ReadURL = raw.Keto.ReadURL
+	if raw.Keto.ReadURL != "" {
+		c.Keto.ReadURL = raw.Keto.ReadURL
+	}
 	c.Keto.Insecure = raw.Keto.Insecure
 	if raw.Keto.Timeout != "" {
 		d, err := time.ParseDuration(raw.Keto.Timeout)
@@ -119,7 +156,9 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 	}
 
 	c.Cache.Enabled = raw.Cache.Enabled
-	c.Cache.MaxEntries = raw.Cache.MaxEntries
+	if raw.Cache.MaxEntries != 0 {
+		c.Cache.MaxEntries = raw.Cache.MaxEntries
+	}
 	if raw.Cache.AllowTTL != "" {
 		d, err := time.ParseDuration(raw.Cache.AllowTTL)
 		if err != nil {
@@ -206,6 +245,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Tenancy.NamespacePrefix == "" {
 		return fmt.Errorf("tenancy.namespacePrefix is required")
+	}
+	if len(c.Tenancy.SystemUserPrefixes) == 0 {
+		return fmt.Errorf("tenancy.systemUserPrefixes must not be empty")
 	}
 	if c.Cache.Enabled && c.Cache.MaxEntries <= 0 {
 		return fmt.Errorf("cache.maxEntries must be positive when cache is enabled")

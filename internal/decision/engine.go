@@ -293,17 +293,26 @@ func (e *Engine) mapVerbToPermission(req AuthzRequest) NormalizedPermission {
 }
 
 // isManageResource returns true for resources that require admin-level access.
+// Checks both resource name and API group to prevent false matches on CRDs
+// that happen to share names with built-in RBAC/networking resources.
 func isManageResource(resource, apiGroup string) bool {
-	manageResources := map[string]bool{
-		"roles":               true,
-		"rolebindings":        true,
-		"clusterroles":        true,
-		"clusterrolebindings": true,
-		"networkpolicies":     true,
-		"resourcequotas":      true,
-		"limitranges":         true,
+	switch apiGroup {
+	case "rbac.authorization.k8s.io":
+		switch resource {
+		case "roles", "rolebindings", "clusterroles", "clusterrolebindings":
+			return true
+		}
+	case "networking.k8s.io":
+		if resource == "networkpolicies" {
+			return true
+		}
+	case "":
+		switch resource {
+		case "resourcequotas", "limitranges":
+			return true
+		}
 	}
-	return manageResources[resource]
+	return false
 }
 
 // isPlatformAdmin checks if any of the user's groups is the platform admin group.
