@@ -1,0 +1,32 @@
+apiVersion: apiserver.config.k8s.io/v1
+kind: AuthorizationConfiguration
+authorizers:
+  # 1. Node authorizer — handles kubelet requests
+  - type: Node
+    name: node
+
+  # 2. KubeGate webhook — tenant namespace authorization via Ory Keto
+  - type: Webhook
+    name: kubegate-authz
+    webhook:
+      timeout: 3s
+      failurePolicy: Deny
+      subjectAccessReviewVersion: v1
+
+      # Only intercept requests targeting tenant namespaces
+      matchConditions:
+        - expression: >-
+            has(request.resourceAttributes) &&
+            request.resourceAttributes.namespace.startsWith('tenant-')
+
+      # Cache configuration
+      authorizedTTL: 30s
+      unauthorizedTTL: 10s
+
+      connectionInfo:
+        type: KubeConfigFile
+        kubeConfigFile: /etc/kubernetes/kubegate-webhook-kubeconfig.yaml
+
+  # 3. RBAC — standard Kubernetes RBAC for everything else
+  - type: RBAC
+    name: rbac

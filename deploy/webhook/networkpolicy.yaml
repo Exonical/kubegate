@@ -1,0 +1,55 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubegate-authz
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: kubegate-authz
+    app.kubernetes.io/part-of: kubegate
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kubegate-authz
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow API server to reach the webhook on port 8443
+    - ports:
+        - port: 8443
+          protocol: TCP
+      # In production, restrict source to API server pod CIDR or host network.
+      # The API server typically runs on the host network, so you may need
+      # a CiliumNetworkPolicy with entity-based selectors instead.
+
+    # Allow Prometheus scraping on port 9090
+    - ports:
+        - port: 9090
+          protocol: TCP
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+  egress:
+    # Allow webhook to reach Keto read API
+    - ports:
+        - port: 4466
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kubegate-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keto
+
+    # Allow DNS resolution
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system

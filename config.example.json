@@ -1,0 +1,36 @@
+{
+  "server": {
+    "listenAddr": ":8443",
+    "timeout": "3s"
+  },
+  "tls": {
+    "enabled": true,
+    "certFile": "/etc/kubegate/tls/tls.crt",
+    "keyFile": "/etc/kubegate/tls/tls.key",
+    "caFile": ""
+  },
+  "keto": {
+    "readURL": "http://keto-read.kubegate-system.svc.cluster.local:4466",
+    "timeout": "2s",
+    "insecure": false
+  },
+  "cache": {
+    "enabled": true,
+    "allowTTL": "30s",
+    "denyTTL": "10s",
+    "maxEntries": 10000
+  },
+  "tenancy": {
+    "namespacePrefix": "tenant-",
+    "platformAdminGroup": "oidc:k8s:platform:admin",
+    "systemUserPrefixes": ["system:"]
+  },
+  "metrics": {
+    "enabled": true,
+    "listenAddr": ":9090"
+  },
+  "logging": {
+    "level": "info",
+    "format": "json"
+  }
+}

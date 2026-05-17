@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubegate-system
+  labels:
+    app.kubernetes.io/part-of: kubegate
+    kubegate.io/managed: "true"
+    # Do not apply tenant policies to the system namespace
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

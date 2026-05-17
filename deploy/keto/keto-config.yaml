@@ -1,0 +1,24 @@
+# Ory Keto configuration
+# This is mounted as a ConfigMap into the Keto pods.
+# Update the DSN to point to your PostgreSQL instance.
+
+serve:
+  read:
+    host: 0.0.0.0
+    port: 4466
+  write:
+    host: 0.0.0.0
+    port: 4467
+  metrics:
+    host: 0.0.0.0
+    port: 4468
+
+dsn: postgres://keto:CHANGE_ME@postgresql.kubegate-system.svc.cluster.local:5432/keto?sslmode=require
+
+namespaces:
+  location: file:///etc/keto/namespaces/
+
+log:
+  level: info
+  format: json
+  leak_sensitive_values: false

@@ -1,0 +1,56 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: kubegate-deny-privileged
+  annotations:
+    policies.kyverno.io/title: Deny Privileged Containers
+    policies.kyverno.io/description: >-
+      Denies privileged containers in tenant namespaces. This prevents container
+      breakout to the host and is a critical tenant isolation control.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: deny-privileged-containers
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: "Privileged containers are not allowed in tenant namespaces."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  privileged: "false|nil"
+            =(initContainers):
+              - securityContext:
+                  privileged: "false|nil"
+            =(ephemeralContainers):
+              - securityContext:
+                  privileged: "false|nil"
+
+    - name: deny-privilege-escalation
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: "Privilege escalation is not allowed in tenant namespaces."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: "false|nil"
+            =(initContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: "false|nil"
+            =(ephemeralContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: "false|nil"

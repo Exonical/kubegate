@@ -1,0 +1,56 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: kubegate-tenant-label-enforcement
+  annotations:
+    policies.kyverno.io/title: Tenant Label Enforcement
+    policies.kyverno.io/description: >-
+      Ensures that pods and workloads in tenant namespaces carry a tenant label
+      matching the namespace's kubegate.io/tenant label. Prevents label spoofing.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-tenant-label
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: >-
+          Pod tenant label (metadata.labels.kubegate.io/tenant) must match
+          the namespace tenant label. Spoofing tenant labels is not allowed.
+        deny:
+          conditions:
+            all:
+              - key: "{{ request.object.metadata.labels.\"kubegate.io/tenant\" || '' }}"
+                operator: NotEquals
+                value: "{{ request.namespace | kubegate_tenant_label }}"
+      # NOTE: In practice, use a context lookup or variable to get the namespace label.
+      # This simplified version demonstrates the intent.
+
+    - name: require-tenant-label-on-workloads
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+                - StatefulSet
+                - DaemonSet
+                - Job
+                - CronJob
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: >-
+          Workload pod template must include a kubegate.io/tenant label matching
+          the namespace assignment.
+        pattern:
+          spec:
+            template:
+              metadata:
+                labels:
+                  kubegate.io/tenant: "?*"

@@ -1,0 +1,43 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: kubegate-restrict-gpu
+  annotations:
+    policies.kyverno.io/title: Restrict GPU Usage
+    policies.kyverno.io/description: >-
+      Restricts GPU resource requests in tenant namespaces to namespaces that
+      carry the kubegate.io/gpu-allowed=true label. This enforces GPU entitlement
+      at the namespace level.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: deny-gpu-without-entitlement
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.containers[].resources.limits.\"nvidia.com/gpu\" || '0' }}"
+            operator: GreaterThan
+            value: "0"
+      context:
+        - name: nsLabels
+          apiCall:
+            urlPath: "/api/v1/namespaces/{{ request.namespace }}"
+            jmesPath: "metadata.labels"
+      validate:
+        message: >-
+          GPU resources (nvidia.com/gpu) are not allowed in this namespace.
+          The namespace must have the kubegate.io/gpu-allowed=true label.
+          Contact your platform administrator to enable GPU access.
+        deny:
+          conditions:
+            any:
+              - key: "{{ nsLabels.\"kubegate.io/gpu-allowed\" || 'false' }}"
+                operator: NotEquals
+                value: "true"

@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kubegate-authz
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: kubegate-authz
+    app.kubernetes.io/part-of: kubegate
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubegate-authz
