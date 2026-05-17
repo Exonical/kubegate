@@ -1,0 +1,216 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keto
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: keto
+    app.kubernetes.io/component: authorization-backend
+    app.kubernetes.io/part-of: kubegate
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keto
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keto
+        app.kubernetes.io/component: authorization-backend
+        app.kubernetes.io/part-of: kubegate
+    spec:
+      serviceAccountName: keto
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: keto
+      containers:
+        - name: keto
+          image: oryd/keto:v0.13.0
+          args:
+            - serve
+            - --config
+            - /etc/keto/config.yaml
+          ports:
+            - name: read
+              containerPort: 4466
+              protocol: TCP
+            - name: write
+              containerPort: 4467
+              protocol: TCP
+            - name: metrics
+              containerPort: 4468
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: read
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/alive
+              port: read
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          volumeMounts:
+            - name: config
+              mountPath: /etc/keto
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: keto-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keto-read
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: keto
+    app.kubernetes.io/component: read-api
+    app.kubernetes.io/part-of: kubegate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: keto
+  ports:
+    - name: read
+      port: 4466
+      targetPort: read
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keto-write
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: keto
+    app.kubernetes.io/component: write-api
+    app.kubernetes.io/part-of: kubegate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: keto
+  ports:
+    - name: write
+      port: 4467
+      targetPort: write
+      protocol: TCP
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: keto
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: keto
+    app.kubernetes.io/part-of: kubegate
+automountServiceAccountToken: false
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: keto
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: keto
+    app.kubernetes.io/part-of: kubegate
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keto
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keto
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/name: keto
+    app.kubernetes.io/part-of: kubegate
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keto
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow read API from kubegate-authz webhook
+    - ports:
+        - port: 4466
+          protocol: TCP
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kubegate-authz
+
+    # Allow write API from admin/sync services only
+    - ports:
+        - port: 4467
+          protocol: TCP
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: keto-admin
+
+    # Allow metrics scraping
+    - ports:
+        - port: 4468
+          protocol: TCP
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+  egress:
+    # Allow connection to PostgreSQL
+    - ports:
+        - port: 5432
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql
+
+    # Allow DNS
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system

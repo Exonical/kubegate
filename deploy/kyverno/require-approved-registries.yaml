@@ -1,0 +1,36 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: kubegate-require-approved-registries
+  annotations:
+    policies.kyverno.io/title: Require Approved Image Registries
+    policies.kyverno.io/description: >-
+      Restricts container images in tenant namespaces to approved registries only.
+      Update the allowedRegistries list to match your environment.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-image-registry
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: >-
+          Container image {{ element.image }} is not from an approved registry.
+          Approved registries: registry.example.com, ghcr.io/exonical
+        foreach:
+          - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ element.image }}"
+                    operator: AnyNotIn
+                    value:
+                      - "registry.example.com/*"
+                      - "ghcr.io/exonical/*"
+                      - "docker.io/library/*"

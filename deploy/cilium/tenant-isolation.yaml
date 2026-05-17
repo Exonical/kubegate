@@ -1,0 +1,57 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubegate-tenant-isolation
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/part-of: kubegate
+spec:
+  description: >-
+    Default tenant isolation policy. Apply a copy of this policy
+    (with updated namespace) to each tenant namespace. Denies all
+    cross-tenant traffic and allows only DNS egress by default.
+  endpointSelector: {}
+  ingress:
+    # Allow traffic only from pods within the same namespace
+    - fromEndpoints:
+        - {}
+  egress:
+    # Allow DNS
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Allow traffic within the same namespace
+    - toEndpoints:
+        - {}
+---
+# Template: Apply per tenant namespace
+# Replace TENANT_NAMESPACE with the actual namespace name.
+#
+# apiVersion: cilium.io/v2
+# kind: CiliumNetworkPolicy
+# metadata:
+#   name: tenant-default-isolation
+#   namespace: TENANT_NAMESPACE
+# spec:
+#   endpointSelector: {}
+#   ingress:
+#     - fromEndpoints:
+#         - {}
+#   egress:
+#     - toEndpoints:
+#         - matchLabels:
+#             k8s:io.kubernetes.pod.namespace: kube-system
+#             k8s-app: kube-dns
+#       toPorts:
+#         - ports:
+#             - port: "53"
+#               protocol: UDP
+#     - toEndpoints:
+#         - {}

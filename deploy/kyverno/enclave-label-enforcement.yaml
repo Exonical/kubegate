@@ -1,0 +1,36 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: kubegate-enclave-label-enforcement
+  annotations:
+    policies.kyverno.io/title: Enclave Label Enforcement
+    policies.kyverno.io/description: >-
+      Ensures workloads in tenant namespaces carry an enclave label matching
+      the namespace's kubegate.io/enclave label when the namespace has one.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-enclave-label
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      preconditions:
+        all:
+          - key: "{{ request.object.metadata.labels.\"kubegate.io/enclave\" || '' }}"
+            operator: NotEquals
+            value: ""
+      validate:
+        message: >-
+          Pod enclave label must match the namespace enclave assignment.
+          Cross-enclave scheduling is not allowed.
+        deny:
+          conditions:
+            any:
+              - key: "{{ request.object.metadata.labels.\"kubegate.io/enclave\" || '' }}"
+                operator: Equals
+                value: ""

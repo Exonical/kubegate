@@ -1,0 +1,56 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubegate-authz-stack-protection
+  namespace: kubegate-system
+  labels:
+    app.kubernetes.io/part-of: kubegate
+spec:
+  description: >-
+    Protects the KubeGate authorization stack (webhook, Keto, PostgreSQL)
+    from unauthorized access. Only allows necessary traffic flows.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: kubegate
+  ingress:
+    # Allow API server to reach webhook (host network traffic)
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+
+    # Allow intra-namespace communication (webhook → keto, keto → postgres)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: kubegate
+
+    # Allow Prometheus scraping from monitoring namespace
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+            - port: "4468"
+              protocol: TCP
+  egress:
+    # Allow DNS
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+
+    # Allow intra-namespace communication
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: kubegate

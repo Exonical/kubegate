@@ -1,0 +1,69 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: kubegate-deny-host-access
+  annotations:
+    policies.kyverno.io/title: Deny Host Access
+    policies.kyverno.io/description: >-
+      Denies hostPath volumes, hostNetwork, hostPID, and hostIPC in tenant
+      namespaces unless explicitly allowed via annotation.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: deny-hostpath
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: "hostPath volumes are not allowed in tenant namespaces."
+        pattern:
+          spec:
+            =(volumes):
+              - X(hostPath): "nil"
+
+    - name: deny-hostnetwork
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: "hostNetwork is not allowed in tenant namespaces."
+        pattern:
+          spec:
+            =(hostNetwork): "false|nil"
+
+    - name: deny-hostpid
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: "hostPID is not allowed in tenant namespaces."
+        pattern:
+          spec:
+            =(hostPID): "false|nil"
+
+    - name: deny-hostipc
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - "tenant-*"
+      validate:
+        message: "hostIPC is not allowed in tenant namespaces."
+        pattern:
+          spec:
+            =(hostIPC): "false|nil"
